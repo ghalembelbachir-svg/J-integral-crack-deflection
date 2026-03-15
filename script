@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Fri Dec  5 11:46:02 2025
+
+@author: OMEN
+"""
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# -----------------------------------------------------------
+# 1. RAW FEM DATA (from ABAQUS / Origin)
+# -----------------------------------------------------------
+# Crack deflection angle in degrees
+theta_deg = np.array([0, 30, 45, 60, 90], dtype=float)
+
+# J-integral values [Pa·m] (replace by your final ABAQUS data if needed)
+# System 1: Al2O3 / Ni / Al2O3
+J_sim_AlNi = np.array([20.575, 5.8829, 3.7992, 1.8269, 0.61911], dtype=float)
+
+# System 2: Al2O3 / Cu / Ni / Cu / Al2O3
+J_sim_AlCuNiCu = np.array([9.4191, 4.931, 3.9714, 1.9286, 1.4844], dtype=float)
+
+# -----------------------------------------------------------
+# 2. THEORETICAL MODEL FOR J(θ)
+# -----------------------------------------------------------
+# Here we use the classical LEFM expressions for a kinked crack in
+# an isotropic medium initially loaded in pure mode I.
+# (Cotterell & Rice type formula; see Erdogan & Sih 1963, Rice 1968).
+#
+# For an initial mode-I SIF K_I0, the local SIFs at a kink of angle θ are
+#   K_I(θ)  = K_I0 * cos(θ/2)**3
+#   K_II(θ) = K_I0 * sin(θ/2) * cos(θ/2)**2
+#
+# For linear elasticity, the J-integral is
+#   J(θ) = (K_I(θ)^2 + K_II(θ)^2) / E'
+# and J0 = K_I0**2 / E'.
+#
+# Therefore the angular dependence can be written as
+#   J(θ) = J0 * f(θ)
+# with
+#   f(θ) = cos^6(θ/2) + sin^2(θ/2) * cos^4(θ/2)
+#
+# In practice we simply scale this function by the FE value at θ = 0°.
+
+def J_theoretical(theta_deg, J0):
+    """
+    Theoretical J(θ) based on an isotropic kinked-crack model.
+
+    Parameters
+    ----------
+    theta_deg : array_like
+        Kink angle in degrees.
+    J0 : float
+        Reference J at θ = 0° (taken from FEM).
+
+    Returns
+    -------
+    J_th : ndarray
+        Theoretical J-values at the specified angles.
+    """
+    theta_rad = np.radians(theta_deg) / 1.0
+    f_theta = np.cos(theta_rad)**6 + np.sin(theta_rad)**2 * np.cos(theta_rad)**4
+    return J0 * f_theta
+
+# Fine grid for smooth theoretical curves
+theta_plot = np.linspace(0.0, 90.0, 361)
+
+J_th_AlNi = J_theoretical(theta_plot, J0=J_sim_AlNi[0])
+J_th_AlCuNiCu = J_theoretical(theta_plot, J0=J_sim_AlCuNiCu[0])
+
+# -----------------------------------------------------------
+# 3. PLOT – SIMULATION AND THEORY ON THE SAME GRAPH
+# -----------------------------------------------------------
+plt.figure(figsize=(7, 5))
+
+# FEM points
+plt.plot(theta_deg, J_sim_AlNi,
+         marker='o', linestyle='none', label='FEM – Al$_2$O$_3$/Ni/Al$_2$O$_3$')
+plt.plot(theta_deg, J_sim_AlCuNiCu,
+         marker='s', linestyle='none', label='FEM – Al$_2$O$_3$/Cu/Ni/Cu/Al$_2$O$_3$')
+
+# Theoretical continuous curves
+plt.plot(theta_plot, J_th_AlNi,
+         linestyle='--', label='Theory – Al$_2$O$_3$/Ni/Al$_2$O$_3$')
+plt.plot(theta_plot, J_th_AlCuNiCu,
+         linestyle='--', label='Theory – Al$_2$O$_3$/Cu/Ni/Cu/Al$_2$O$_3$')
+
+plt.xlabel(r'Crack deflection angle $\theta$ [°]')
+plt.ylabel(r'$J$ [Pa·m]')
+
+plt.grid(True)
+plt.legend(loc='best')
+
+
+plt.tight_layout()
+plt.show()
+
+J_sim_AlNi_norm = J_sim_AlNi / J_sim_AlNi[0]
+J_sim_AlCuNiCu_norm = J_sim_AlCuNiCu / J_sim_AlCuNiCu[0]
+# …and plot these instead
+
